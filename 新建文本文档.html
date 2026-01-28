@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>投票贴吧 - 话题讨论在线解决问题</title>
+    <!-- Tailwind CSS v3 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <!-- 统一的 Tailwind 配置 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6', // 活力蓝
+                        secondary: '#f97316', // 橙色强调色
+                        neutral: '#f8fafc', // 白色背景
+                        dark: '#1e293b', // 深色文本
+                        light: '#f1f5f9', // 浅色背景
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    animation: {
+                        'pulse-light': 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .glass-effect {
+                background: rgba(255, 255, 255, 0.7);
+                backdrop-filter: blur(10px);
+                -webkit-backdrop-filter: blur(10px);
+            }
+            .card-hover {
+                transition: all 0.3s ease;
+            }
+            .card-hover:hover {
+                transform: translateY(-5px);
+                box-shadow: 0 10px 25px -5px rgba(59, 130, 246, 0.1), 0 8px 10px -6px rgba(59, 130, 246, 0.1);
+            }
+            .vote-btn-active {
+                transform: scale(1.1);
+                box-shadow: 0 0 15px rgba(249, 115, 22, 0.5);
+            }
+            .nav-link {
+                position: relative;
+            }
+            .nav-link::after {
+                content: '';
+                position: absolute;
+                width: 0;
+                height: 2px;
+                bottom: -2px;
+                left: 0;
+                background-color: #3b82f6;
+                transition: width 0.3s ease;
+            }
+            .nav-link:hover::after,
+            .nav-link.active::after {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body class="bg-neutral min-h-screen flex flex-col">
+    <!-- 顶部导航栏 -->
+    <header class="sticky top-0 z-50 bg-white shadow-md">
+        <div class="container mx-auto px-4">
+            <div class="flex items-center justify-between h-16">
+                <!-- Logo -->
+                <div class="flex items-center space-x-2">
+                    <div class="text-primary text-2xl font-bold flex items-center">
+                        <i class="fa fa-comments mr-2"></i>
+                        <span>投票贴吧</span>
+                    </div>
+                </div>
+                
+                <!-- 导航链接 -->
+                <nav class="hidden md:flex space-x-8">
+                    <a href="#" class="nav-link active text-primary font-medium">首页</a>
+                    <a href="#" class="nav-link text-gray-600 hover:text-primary transition-colors">热门话题</a>
+                    <a href="#" class="nav-link text-gray-600 hover:text-primary transition-colors">最新投票</a>
+                    <a href="#" class="nav-link text-gray-600 hover:text-primary transition-colors">我的参与</a>
+                </nav>
+                
+                <!-- 搜索框 -->
+                <div class="hidden md:flex items-center flex-1 max-w-md mx-8">
+                    <div class="relative w-full">
+                        <input type="text" placeholder="搜索话题、标签..." 
+                               class="w-full py-2 pl-10 pr-4 rounded-full border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
+                        <i class="fa fa-search absolute left-3 top-3 text-gray-400"></i>
+                    </div>
+                </div>
+                
+                <!-- 用户操作 -->
+                <div class="flex items-center space-x-4">
+                    <button id="newTopicBtn" class="hidden md:flex items-center bg-primary hover:bg-blue-600 text-white px-4 py-2 rounded-full transition-colors">
+                        <i class="fa fa-plus mr-2"></i>
+                        <span>发起话题</span>
+                    </button>
+                    <div class="relative">
+                        <button class="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center hover:bg-gray-300 transition-colors">
+                            <i class="fa fa-user text-gray-600"></i>
+                        </button>
+                    </div>
+                    <button class="md:hidden text-gray-600" id="mobileMenuBtn">
+                        <i class="fa fa-bars text-xl"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- 移动端菜单 -->
+            <div id="mobileMenu" class="md:hidden hidden pb-4">
+                <div class="flex items-center mb-4">
+                    <div class="relative w-full">
+                        <input type="text" placeholder="搜索话题、标签..." 
+                               class="w-full py-2 pl-10 pr-4 rounded-full border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
+                        <i class="fa fa-search absolute left-3 top-3 text-gray-400"></i>
+                    </div>
+                </div>
+                <nav class="flex flex-col space-y-3">
+                    <a href="#" class="text-primary font-medium py-2 border-b border-gray-100">首页</a>
+                    <a href="#" class="text-gray-600 hover:text-primary transition-colors py-2 border-b border-gray-100">热门话题</a>
+                    <a href="#" class="text-gray-600 hover:text-primary transition-colors py-2 border-b border-gray-100">最新投票</a>
+                    <a href="#" class="text-gray-600 hover:text-primary transition-colors py-2">我的参与</a>
+                </nav>
+                <button class="mt-4 w-full flex items-center justify-center bg-primary hover:bg-blue-600 text-white px-4 py-2 rounded-full transition-colors">
+                    <i class="fa fa-plus mr-2"></i>
+                    <span>发起话题</span>
+                </button>
+            </div>
+        </div>
+    </header>
+    
+    <!-- 热门话题（页面顶部） -->
+    <div class="bg-blue-50 py-4 border-b border-blue-100">
+        <div class="container mx-auto px-4">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-semibold text-lg flex items-center">
+                    <i class="fa fa-line-chart text-secondary mr-2"></i>
+                    热门话题-分享观点-汇聚智慧-解决问题
+                </h3>
+                <a href="#" class="text-primary text-sm hover:underline">查看全部</a>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+                <a href="#" class="flex items-center p-3 bg-white rounded-lg hover:shadow-md transition-shadow">
+                    <span class="w-6 h-6 rounded-full bg-secondary text-white flex items-center justify-center mr-3 text-xs font-bold">1</span>
+                    <span class="text-gray-800 hover:text-primary transition-colors truncate">你认为哪种AI助手最实用？</span>
+                </a>
+                <a href="#" class="flex items-center p-3 bg-white rounded-lg hover:shadow-md transition-shadow">
+                    <span class="w-6 h-6 rounded-full bg-gray-200 text-gray-700 flex items-center justify-center mr-3 text-xs font-bold">2</span>
+                    <span class="text-gray-800 hover:text-primary transition-colors truncate">你最喜欢的电影类型是什么？</span>
+                </a>
+                <a href="#" class="flex items-center p-3 bg-white rounded-lg hover:shadow-md transition-shadow">
+                    <span class="w-6 h-6 rounded-full bg-gray-200 text-gray-700 flex items-center justify-center mr-3 text-xs font-bold">3</span>
+                    <span class="text-gray-800 hover:text-primary transition-colors truncate">你更喜欢哪种通勤方式？</span>
+                </a>
+                <a href="#" class="flex items-center p-3 bg-white rounded-lg hover:shadow-md transition-shadow">
+                    <span class="w-6 h-6 rounded-full bg-gray-200 text-gray-700 flex items-center justify-center mr-3 text-xs font-bold">4</span>
+                    <span class="text-gray-800 hover:text-primary transition-colors truncate">你平时喜欢读什么类型的书？</span>
+                </a>
+                <a href="#" class="flex items-center p-3 bg-white rounded-lg hover:shadow-md transition-shadow">
+                    <span class="w-6 h-6 rounded-full bg-gray-200 text-gray-700 flex items-center justify-center mr-3 text-xs font-bold">5</span>
+                    <span class="text-gray-800 hover:text-primary transition-colors truncate">你认为远程办公会成为常态吗？</span>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主要内容区 -->
+    <main class="flex-grow container mx-auto px-4 py-6">
+        
+        <div class="flex flex-col md:flex-row gap-6">
+
+        
+        <!-- 左侧边栏 -->
+        <aside class="w-full md:w-64 space-y-6">
+            <!-- 分类导航 -->
+            <div class="bg-white rounded-xl shadow-sm p-4">
+                <h3 class="font-semibold text-lg mb-4 flex items-center">
+                    <i class="fa fa-th-list text-primary mr-2"></i>
+                    话题分类
+                </h3>
+                <ul class="space-y-2">
+                    <li>
+                        <a href="#" class="flex items-center justify-between p-2 rounded-lg bg-blue-50 text-primary">
+                            <span>全部话题</span>
+                            <span class="bg-primary text-white text-xs px-2 py-1 rounded-full">28</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="flex items-center justify-between p-2 rounded-lg hover:bg-gray-50 transition-colors">
+                            <span>科技</span>
+                            <span class="bg-gray-200 text-gray-700 text-xs px-2 py-1 rounded-full">12</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="flex items-center justify-between p-2 rounded-lg hover:bg-gray-50 transition-colors">
+                            <span>娱乐</span>
+                            <span class="bg-gray-200 text-gray-700 text-xs px-2 py-1 rounded-full">8</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="flex items-center justify-between p-2 rounded-lg hover:bg-gray-50 transition-colors">
+                            <span>生活</span>
+                            <span class="bg-gray-200 text-gray-700 text-xs px-2 py-1 rounded-full">5</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="flex items-center justify-between p-2 rounded-lg hover:bg-gray-50 transition-colors">
+                            <span>学习</span>
+                            <span class="bg-gray-200 text-gray-700 text-xs px-2 py-1 rounded-full">3</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+            
+            <!-- 热门标签 -->
+            <div class="bg-white rounded-xl shadow-sm p-4">
+                <h3 class="font-semibold text-lg mb-4 flex items-center">
+                    <i class="fa fa-tags text-primary mr-2"></i>
+                    热门标签
+                </h3>
+                <div class="flex flex-wrap gap-2">
+                    <a href="#" class="px-3 py-1 bg-blue-50 text-primary rounded-full text-sm hover:bg-blue-100 transition-colors">#AI</a>
+                    <a href="#" class="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-sm hover:bg-gray-200 transition-colors">#电影</a>
+                    <a href="#" class="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-sm hover:bg-gray-200 transition-colors">#美食</a>
+                    <a href="#" class="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-sm hover:bg-gray-200 transition-colors">#旅行</a>
+                    <a href="#" class="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-sm hover:bg-gray-200 transition-colors">#健康</a>
+                    <a href="#" class="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-sm hover:bg-gray-200 transition-colors">#职场</a>
+                    <a href="#" class="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-sm hover:bg-gray-200 transition-colors">#教育</a>
+                    <a href="#" class="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-sm hover:bg-gray-200 transition-colors">#游戏</a>
+                </div>
+            </div>
+        </aside>
+        
+        <!-- 中间内容区 -->
+        <div class="flex-grow space-y-6">
+            <!-- 筛选栏 -->
+            <div class="bg-white rounded-xl shadow-sm p-4 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center space-x-4">
+                    <button class="px-4 py-2 bg-primary text-white rounded-full text-sm font-medium">最新</button>
+                    <button class="px-4 py-2 bg-gray-100 text-gray-700 rounded-full text-sm font-medium hover:bg-gray-200 transition-colors">热门</button>
+                    <button class="px-4 py-2 bg-gray-100 text-gray-700 rounded-full text-sm font-medium hover:bg-gray-200 transition-colors">等待投票</button>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <span class="text-gray-500 text-sm">排序:</span>
+                    <select class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
+                        <option>最新发布</option>
+                        <option>最多投票</option>
+                        <option>最多评论</option>
+                    </select>
+                </div>
+            </div>
+            
+            <!-- 话题列表 -->
+            <div class="space-y-4" id="topicsList">
+                <!-- 话题卡片 1 -->
+                <div class="bg-white rounded-xl shadow-sm overflow-hidden card-hover">
+                    <div class="p-6">
+                        <div class="flex items-start justify-between mb-4">
+                            <div class="flex items-center">
+                                <div class="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center mr-3">
+                                    <span class="text-primary font-semibold">张</span>
+                                </div>
+                                <div>
+                                    <h4 class="font-medium text-gray-900">张小明</h4>
+                                    <p class="text-gray-500 text-sm">2小时前</p>
+                                </div>
+                            </div>
+                            <div class="bg-blue-50 text-primary text-xs px-2 py-1 rounded-full">科技</div>
+                        </div>
+                        
+                        <h3 class="text-xl font-bold mb-3 hover:text-primary cursor-pointer transition-colors">你认为哪种AI助手最实用？</h3>
+                        <p class="text-gray-600 mb-4">随着AI技术的发展，各种AI助手层出不穷，你认为哪种类型的AI助手对你来说最实用？请投票并分享你的使用体验。</p>
+                        
+                        <!-- 投票区域 -->
+                        <div class="mb-6">
+                            <div class="flex flex-wrap gap-3 mb-4">
+                                <button class="vote-option px-4 py-2 border border-gray-300 rounded-full text-sm hover:border-primary hover:text-primary transition-colors flex items-center" data-topic="1" data-option="1">
+                                    <span>聊天助手</span>
+                                    <span class="ml-2 bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full">42</span>
+                                </button>
+                                <button class="vote-option px-4 py-2 border border-gray-300 rounded-full text-sm hover:border-primary hover:text-primary transition-colors flex items-center" data-topic="1" data-option="2">
+                                    <span>图像生成</span>
+                                    <span class="ml-2 bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full">28</span>
+                                </button>
+                                <button class="vote-option px-4 py-2 border border-gray-300 rounded-full text-sm hover:border-primary hover:text-primary transition-colors flex items-center" data-topic="1" data-option="3">
+                                    <span>代码助手</span>
+                                    <span class="ml-2 bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full">35</span>
+                                </button>
+                                <button class="vote-option px-4 py-2 border border-gray-300 rounded-full text-sm hover:border-primary hover:text-primary transition-colors flex items-center" data-topic="1" data-option="4">
+                                    <span>语音助手</span>
+                                    <span class="ml-2 bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full">15</span>
+                                </button>
+                            </div>
+                            
+                            <!-- 投票结果图表 -->
+                            <div class="bg-gray-50 rounded-lg p-4">
+                                <div class="flex items-center justify-between mb-3">
+                                    <h4 class="font-medium">投票结果</h4>
+                                    <div class="flex space-x-2">
+                                        <button class="chart-type-btn p-1 rounded bg-primary text-white" data-chart="bar" data-topic="1">
+                                            <i class="fa fa-bar-chart"></i>
+                                        </button>
+                                        <button class="chart-type-btn p-1 rounded bg-gray-200 text-gray-700" data-chart="pie" data-topic="1">
+                                            <i class="fa fa-pie-chart"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="h-40">
+                                    <canvas id="chart1"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 互动栏 -->
+                        <div class="flex items-center justify-between pt-4 border-t border-gray-100">
+                            <div class="flex items-center space-x-6">
+                                <button class="flex items-center text-gray-500 hover:text-primary transition-colors">
+                                    <i class="fa fa-thumbs-up mr-2"></i>
+                                    <span>78</span>
+                                </button>
+                                <button class="flex items-center text-gray-500 hover:text-primary transition-colors comment-toggle" data-topic="1">
+                                    <i class="fa fa-comment mr-2"></i>
+                                    <span>24</span>
+                                </button>
+                                <button class="flex items-center text-gray-500 hover:text-primary transition-colors">
+                                    <i class="fa fa-share mr-2"></i>
+                                    <span>分享</span>
+                                </button>
+                            </div>
+                            <button class="text-gray-500 hover:text-primary transition-colors">
+                                <i class="fa fa-bookmark-o"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- 评论区 -->
+                    <div class="bg-gray-50 p-6 hidden comment-section" id="comments1">
+                        <h4 class="font-medium mb-4">评论 (24)</h4>
+                        <div class="space-y-4 mb-6">
+                            <!-- 评论1 -->
+                            <div class="flex space-x-3">
+                                <div class="w-8 h-8 rounded-full bg-green-100 flex-shrink-0 flex items-center justify-center">
+                                    <span class="text-green-600 text-sm font-semibold">李</span>
+                                </div>
+                                <div class="flex-grow">
+                                    <div class="bg-white rounded-lg p-3">
+                                        <div class="flex items-center justify-between mb-1">
+                                            <h5 class="font-medium text-sm">李小红</h5>
+                                            <span class="text-gray-500 text-xs">1小时前</span>
+                                        </div>
+                                        <p class="text-gray-700 text-sm">我觉得聊天助手最实用，可以帮我解答各种问题，提高工作效率。</p>
+                                    </div>
+                                    <div class="flex items-center mt-2 text-xs text-gray-500">
+                                        <button class="hover:text-primary transition-colors">回复</button>
+                                        <span class="mx-2">·</span>
+                                        <button class="hover:text-primary transition-colors">
+                                            <i class="fa fa-thumbs-up mr-1"></i>12
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- 评论2 -->
+                            <div class="flex space-x-3">
+                                <div class="w-8 h-8 rounded-full bg-purple-100 flex-shrink-0 flex items-center justify-center">
+                                    <span class="text-purple-600 text-sm font-semibold">王</span>
+                                </div>
+                                <div class="flex-grow">
+                                    <div class="bg-white rounded-lg p-3">
+                                        <div class="flex items-center justify-between mb-1">
+                                            <h5 class="font-medium text-sm">王大锤</h5>
+                                            <span class="text-gray-500 text-xs">30分钟前</span>
+                                        </div>
+                                        <p class="text-gray-700 text-sm">作为程序员，代码助手对我帮助很大，能快速解决编程问题。</p>
+                                    </div>
+                                    <div class="flex items-center mt-2 text-xs text-gray-500">
+                                        <button class="hover:text-primary transition-colors">回复</button>
+                                        <span class="mx-2">·</span>
+                                        <button class="hover:text-primary transition-colors">
+                                            <i class="fa fa-thumbs-up mr-1"></i>8
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 发表评论 -->
+                        <div class="flex space-x-3">
+                            <div class="w-8 h-8 rounded-full bg-gray-200 flex-shrink-0 flex items-center justify-center">
+                                <i class="fa fa-user text-gray-500 text-sm"></i>
+                            </div>
+                            <div class="flex-grow">
+                                <textarea class="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" rows="2" placeholder="写下你的评论..."></textarea>
+                                <div class="flex justify-end mt-2">
+                                    <button class="bg-primary hover:bg-blue-600 text-white px-4 py-1 rounded-full text-sm transition-colors">发表评论</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 话题卡片 2 -->
+                <div class="bg-white rounded-xl shadow-sm overflow-hidden card-hover">
+                    <div class="p-6">
+                        <div class="flex items-start justify-between mb-4">
+                            <div class="flex items-center">
+                                <div class="w-10 h-10 rounded-full bg-pink-100 flex items-center justify-center mr-3">
+                                    <span class="text-pink-600 font-semibold">李</span>
+                                </div>
+                                <div>
+                                    <h4 class="font-medium text-gray-900">李小花</h4>
+                                    <p class="text-gray-500 text-sm">5小时前</p>
+                                </div>
+                            </div>
+                            <div class="bg-pink-50 text-pink-600 text-xs px-2 py-1 rounded-full">娱乐</div>
+                        </div>
+                        
+                        <h3 class="text-xl font-bold mb-3 hover:text-primary cursor-pointer transition-colors">你最喜欢的电影类型是什么？</h3>
+                        <p class="text-gray-600 mb-4">电影是我们生活中重要的娱乐方式，每个人都有自己偏好的电影类型，你最喜欢哪种类型的电影？</p>
+                        
+                        <!-- 投票区域 -->
+                        <div class="mb-6">
+                            <div class="flex flex-wrap gap-3 mb-4">
+                                <button class="vote-option px-4 py-2 border border-gray-300 rounded-full text-sm hover:border-primary hover:text-primary transition-colors flex items-center" data-topic="2" data-option="1">
+                                    <span>科幻片</span>
+                                    <span class="ml-2 bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full">56</span>
+                                </button>
+                                <button class="vote-option px-4 py-2 border border-gray-300 rounded-full text-sm hover:border-primary hover:text-primary transition-colors flex items-center" data-topic="2" data-option="2">
+                                    <span>喜剧片</span>
+                                    <span class="ml-2 bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full">42</span>
+                                </button>
+                                <button class="vote-option px-4 py-2 border border-gray-300 rounded-full text-sm hover:border-primary hover:text-primary transition-colors flex items-center" data-topic="2" data-option="3">
+                                    <span>动作片</span>
+                                    <span class="ml-2 bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full">38</span>
+                                </button>
+                                <button class="vote-option px-4 py-2 border border-gray-300 rounded-full text-sm hover:border-primary hover:text-primary transition-colors flex items-center" data-topic="2" data-option="4">
+                                    <span>爱情片</span>
+                                    <span class="ml-2 bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full">29</span>
+                                </button>
+                                <button class="vote-option px-4 py-2 border border-gray-300 rounded-full text-sm hover:border-primary hover:text-primary transition-colors flex items-center" data-topic="2" data-option="5">
+                                    <span>恐怖片</span>
+                                    <span class="ml-2 bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full">15</span>
+                                </button>
+                            </div>
+                            
+                            <!-- 投票结果图表 -->
+                            <div class="bg-gray-50 rounded-lg p-4">
+                                <div class="flex items-center justify-between mb-3">
+                                    <h4 class="font-medium">投票结果</h4>
+                                    <div class="flex space-x-2">
+                                        <button class="chart-type-btn p-1 rounded bg-primary text-white" data-chart="bar" data-topic="2">
+                                            <i class="fa fa-bar-chart"></i>
+                                        </button>
+                                        <button class="chart-type-btn p-1 rounded bg-gray-200 text-gray-700" data-chart="pie" data-topic="2">
+                                            <i class="fa fa-pie-chart"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="h-40">
+                                    <canvas id="chart2"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 互动栏 -->
+                        <div class="flex items-center justify-between pt-4 border-t border-gray-100">
+                            <div class="flex items-center space-x-6">
+                                <button class="flex items-center text-gray-500 hover:text-primary transition-colors">
+                                    <i class="fa fa-thumbs-up mr-2"></i>
+                                    <span>102</span>
+                                </button>
+                                <button class="flex items-center text-gray-500 hover:text-primary transition-colors comment-toggle" data-topic="2">
+                                    <i class="fa fa-comment mr-2"></i>
+                                    <span>36</span>
+                                </button>
+                                <button class="flex items-center text-gray-500 hover:text-primary transition-colors">
+                                    <i class="fa fa-share mr-2"></i>
+                                    <span>分享</span>
+                                </button>
+                            </div>
+                            <button class="text-gray-500 hover:text-primary transition-colors">
+                                <i class="fa fa-bookmark-o"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- 评论区 -->
+                    <div class="bg-gray-50 p-6 hidden comment-section" id="comments2">
+                        <h4 class="font-medium mb-4">评论 (36)</h4>
+                        <div class="space-y-4 mb-6">
+                            <!-- 评论1 -->
+                            <div class="flex space-x-3">
+                                <div class="w-8 h-8 rounded-full bg-blue-100 flex-shrink-0 flex items-center justify-center">
+                                    <span class="text-blue-600 text-sm font-semibold">张</span>
+                                </div>
+                                <div class="flex-grow">
+                                    <div class="bg-white rounded-lg p-3">
+                                        <div class="flex items-center justify-between mb-1">
+                                            <h5 class="font-medium text-sm">张小明</h5>
+                                            <span class="text-gray-500 text-xs">4小时前</span>
+                                        </div>
+                                        <p class="text-gray-700 text-sm">我最喜欢科幻片，尤其是漫威系列，视觉效果太棒了！</p>
+                                    </div>
+                                    <div class="flex items-center mt-2 text-xs text-gray-500">
+                                        <button class="hover:text-primary transition-colors">回复</button>
+                                        <span class="mx-2">·</span>
+                                        <button class="hover:text-primary transition-colors">
+                                            <i class="fa fa-thumbs-up mr-1"></i>18
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- 评论2 -->
+                            <div class="flex space-x-3">
+                                <div class="w-8 h-8 rounded-full bg-yellow-100 flex-shrink-0 flex items-center justify-center">
+                                    <span class="text-yellow-600 text-sm font-semibold">赵</span>
+                                </div>
+                                <div class="flex-grow">
+                                    <div class="bg-white rounded-lg p-3">
+                                        <div class="flex items-center justify-between mb-1">
+                                            <h5 class="font-medium text-sm">赵小琳</h5>
+                                            <span class="text-gray-500 text-xs">2小时前</span>
+                                        </div>
+                                        <p class="text-gray-700 text-sm">喜剧片永远是我的首选，能让人放松心情，忘记烦恼。</p>
+                                    </div>
+                                    <div class="flex items-center mt-2 text-xs text-gray-500">
+                                        <button class="hover:text-primary transition-colors">回复</button>
+                                        <span class="mx-2">·</span>
+                                        <button class="hover:text-primary transition-colors">
+                                            <i class="fa fa-thumbs-up mr-1"></i>14
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 发表评论 -->
+                        <div class="flex space-x-3">
+                            <div class="w-8 h-8 rounded-full bg-gray-200 flex-shrink-0 flex items-center justify-center">
+                                <i class="fa fa-user text-gray-500 text-sm"></i>
+                            </div>
+                            <div class="flex-grow">
+                                <textarea class="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" rows="2" placeholder="写下你的评论..."></textarea>
+                                <div class="flex justify-end mt-2">
+                                    <button class="bg-primary hover:bg-blue-600 text-white px-4 py-1 rounded-full text-sm transition-colors">发表评论</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 话题卡片 3 -->
+                <div class="bg-white rounded-xl shadow-sm overflow-hidden card-hover">
+                    <div class="p-6">
+                        <div class="flex items-start justify-between mb-4">
+                            <div class="flex items-center">
+                                <div class="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center mr-3">
+                                    <span class="text-green-600 font-semibold">王</span>
+                                </div>
+                                <div>
+                                    <h4 class="font-medium text-gray-900">王大力</h4>
+                                    <p class="text-gray-500 text-sm">昨天</p>
+                                </div>
+                            </div>
+                            <div class="bg-green-50 text-green-600 text-xs px-2 py-1 rounded-full">生活</div>
+                        </div>
+                        
+                        <h3 class="text-xl font-bold mb-3 hover:text-primary cursor-pointer transition-colors">你更喜欢哪种通勤方式？</h3>
+                        <p class="text-gray-600 mb-4">通勤是我们日常生活的一部分，你更喜欢哪种通勤方式？是公共交通、自驾还是骑行？</p>
+                        
+                        <!-- 投票区域 -->
+                        <div class="mb-6">
+                            <div class="flex flex-wrap gap-3 mb-4">
+                                <button class="vote-option px-4 py-2 border border-gray-300 rounded-full text-sm hover:border-primary hover:text-primary transition-colors flex items-center" data-topic="3" data-option="1">
+                                    <span>公共交通</span>
+                                    <span class="ml-2 bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full">38</span>
+                                </button>
+                                <button class="vote-option px-4 py-2 border border-gray-300 rounded-full text-sm hover:border-primary hover:text-primary transition-colors flex items-center" data-topic="3" data-option="2">
+                                    <span>自驾</span>
+                                    <span class="ml-2 bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full">45</span>
+                                </button>
+                                <button class="vote-option px-4 py-2 border border-gray-300 rounded-full text-sm hover:border-primary hover:text-primary transition-colors flex items-center" data-topic="3" data-option="3">
+                                    <span>骑行</span>
+                                    <span class="ml-2 bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full">22</span>
+                                </button>
+                                <button class="vote-option px-4 py-2 border border-gray-300 rounded-full text-sm hover:border-primary hover:text-primary transition-colors flex items-center" data-topic="3" data-option="4">
+                                    <span>步行</span>
+                                    <span class="ml-2 bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full">15</span>
+                                </button>
+                            </div>
+                            
+                            <!-- 投票结果图表 -->
+                            <div class="bg-gray-50 rounded-lg p-4">
+                                <div class="flex items-center justify-between mb-3">
+                                    <h4 class="font-medium">投票结果</h4>
+                                    <div class="flex space-x-2">
+                                        <button class="chart-type-btn p-1 rounded bg-primary text-white" data-chart="bar" data-topic="3">
+                                            <i class="fa fa-bar-chart"></i>
+                                        </button>
+                                        <button class="chart-type-btn p-1 rounded bg-gray-200 text-gray-700" data-chart="pie" data-topic="3">
+                                            <i class="fa fa-pie-chart"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="h-40">
+                                    <canvas id="chart3"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 互动栏 -->
+                        <div class="flex items-center justify-between pt-4 border-t border-gray-100">
+                            <div class="flex items-center space-x-6">
+                                <button class="flex items-center text-gray-500 hover:text-primary transition-colors">
+                                    <i class="fa fa-thumbs-up mr-2"></i>
+                                    <span>65</span>
+                                </button>
+                                <button class="flex items-center text-gray-500 hover:text-primary transition-colors comment-toggle" data-topic="3">
+                                    <i class="fa fa-comment mr-2"></i>
+                                    <span>19</span>
+                                </button>
+                                <button class="flex items-center text-gray-500 hover:text-primary transition-colors">
+                                    <i class="fa fa-share mr-2"></i>
+                                    <span>分享</span>
+                                </button>
+                            </div>
+                            <button class="text-gray-500 hover:text-primary transition-colors">
+                                <i class="fa fa-bookmark-o"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- 评论区 -->
+                    <div class="bg-gray-50 p-6 hidden comment-section" id="comments3">
+                        <h4 class="font-medium mb-4">评论 (19)</h4>
+                        <div class="space-y-4 mb-6">
+                            <!-- 评论1 -->
+                            <div class="flex space-x-3">
+                                <div class="w-8 h-8 rounded-full bg-purple-100 flex-shrink-0 flex items-center justify-center">
+                                    <span class="text-purple-600 text-sm font-semibold">陈</span>
+                                </div>
+                                <div class="flex-grow">
+                                    <div class="bg-white rounded-lg p-3">
+                                        <div class="flex items-center justify-between mb-1">
+                                            <h5 class="font-medium text-sm">陈小华</h5>
+                                            <span class="text-gray-500 text-xs">昨天</span>
+                                        </div>
+                                        <p class="text-gray-700 text-sm">我喜欢骑行通勤，既环保又能锻炼身体，一举两得。</p>
+                                    </div>
+                                    <div class="flex items-center mt-2 text-xs text-gray-500">
+                                        <button class="hover:text-primary transition-colors">回复</button>
+                                        <span class="mx-2">·</span>
+                                        <button class="hover:text-primary transition-colors">
+                                            <i class="fa fa-thumbs-up mr-1"></i>10
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- 评论2 -->
+                            <div class="flex space-x-3">
+                                <div class="w-8 h-8 rounded-full bg-red-100 flex-shrink-0 flex items-center justify-center">
+                                    <span class="text-red-600 text-sm font-semibold">刘</span>
+                                </div>
+                                <div class="flex-grow">
+                                    <div class="bg-white rounded-lg p-3">
+                                        <div class="flex items-center justify-between mb-1">
+                                            <h5 class="font-medium text-sm">刘小备</h5>
+                                            <span class="text-gray-500 text-xs">昨天</span>
+                                        </div>
+                                        <p class="text-gray-700 text-sm">公共交通虽然有时候挤，但不用自己开车，省心不少。</p>
+                                    </div>
+                                    <div class="flex items-center mt-2 text-xs text-gray-500">
+                                        <button class="hover:text-primary transition-colors">回复</button>
+                                        <span class="mx-2">·</span>
+                                        <button class="hover:text-primary transition-colors">
+                                            <i class="fa fa-thumbs-up mr-1"></i>7
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 发表评论 -->
+                        <div class="flex space-x-3">
+                            <div class="w-8 h-8 rounded-full bg-gray-200 flex-shrink-0 flex items-center justify-center">
+                                <i class="fa fa-user text-gray-500 text-sm"></i>
+                            </div>
+                            <div class="flex-grow">
+                                <textarea class="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" rows="2" placeholder="写下你的评论..."></textarea>
+                                <div class="flex justify-end mt-2">
+                                    <button class="bg-primary hover:bg-blue-600 text-white px-4 py-1 rounded-full text-sm transition-colors">发表评论</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 分页 -->
+            <div class="flex justify-center mt-8">
+                <nav class="flex items-center space-x-1">
+                    <a href="#" class="px-3 py-2 rounded-md bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+                    <a href="#" class="px-3 py-2 rounded-md bg-primary text-white">1</a>
+                    <a href="#" class="px-3 py-2 rounded-md bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors">2</a>
+                    <a href="#" class="px-3 py-2 rounded-md bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors">3</a>
+                    <span class="px-3 py-2">...</span>
+                    <a href="#" class="px-3 py-2 rounded-md bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors">8</a>
+                    <a href="#" class="px-3 py-2 rounded-md bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+                </nav>
+            </div>
+        </div>
+        
+        <!-- 右侧边栏 -->
+        <aside class="w-full md:w-72 space-y-6">
+            <!-- 用户信息卡 -->
+            <div class="bg-white rounded-xl shadow-sm p-6">
+                <div class="flex items-center space-x-4 mb-4">
+                    <div class="w-16 h-16 rounded-full bg-gray-200 flex items-center justify-center">
+                        <i class="fa fa-user text-gray-500 text-2xl"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-lg">访客用户</h3>
+                        <p class="text-gray-500 text-sm">登录后参与更多互动</p>
+                    </div>
+                </div>
+                <button class="w-full bg-primary hover:bg-blue-600 text-white py-2 rounded-lg transition-colors">登录/注册</button>
+            </div>
+            
+            <!-- 活跃用户 -->
+            <div class="bg-white rounded-xl shadow-sm p-6">
+                <h3 class="font-semibold text-lg mb-4 flex items-center">
+                    <i class="fa fa-fire text-secondary mr-2"></i>
+                    活跃用户
+                </h3>
+                <ul class="space-y-4">
+                    <li class="flex items-center justify-between">
+                        <div class="flex items-center">
+                            <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center mr-3">
+                                <span class="text-primary font-semibold">张</span>
+                            </div>
+                            <div>
+                                <h4 class="font-medium text-gray-900">张小明</h4>
+                                <p class="text-gray-500 text-xs">参与了 32 个话题</p>
+                            </div>
+                        </div>
+                        <button class="text-primary text-sm hover:underline">关注</button>
+                    </li>
+                    <li class="flex items-center justify-between">
+                        <div class="flex items-center">
+                            <div class="w-8 h-8 rounded-full bg-pink-100 flex items-center justify-center mr-3">
+                                <span class="text-pink-600 font-semibold">李</span>
+                            </div>
+                            <div>
+                                <h4 class="font-medium text-gray-900">李小花</h4>
+                                <p class="text-gray-500 text-xs">参与了 28 个话题</p>
+                            </div>
+                        </div>
+                        <button class="text-primary text-sm hover:underline">关注</button>
+                    </li>
+                    <li class="flex items-center justify-between">
+                        <div class="flex items-center">
+                            <div class="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center mr-3">
+                                <span class="text-green-600 font-semibold">王</span>
+                            </div>
+                            <div>
+                                <h4 class="font-medium text-gray-900">王大力</h4>
+                                <p class="text-gray-500 text-xs">参与了 25 个话题</p>
+                            </div>
+                        </div>
+                        <button class="text-primary text-sm hover:underline">关注</button>
+                    </li>
+                    <li class="flex items-center justify-between">
+                        <div class="flex items-center">
+                            <div class="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center mr-3">
+                                <span class="text-purple-600 font-semibold">陈</span>
+                            </div>
+                            <div>
+                                <h4 class="font-medium text-gray-900">陈小华</h4>
+                                <p class="text-gray-500 text-xs">参与了 20 个话题</p>
+                            </div>
+                        </div>
+                        <button class="text-primary text-sm hover:underline">关注</button>
+                    </li>
+                </ul>
+            </div>
+            
+            <!-- 热门话题 -->
+            <div class="bg-white rounded-xl shadow-sm p-6">
+                <h3 class="font-semibold text-lg mb-4 flex items-center">
+                    <i class="fa fa-line-chart text-secondary mr-2"></i>
+                    热门话题
+                </h3>
+                <ul class="space-y-3">
+                    <li>
+                        <a href="#" class="flex items-center p-2 hover:bg-gray-50 rounded-lg transition-colors">
+                            <span class="w-6 h-6 rounded-full bg-secondary text-white flex items-center justify-center mr-3 text-xs font-bold">1</span>
+                            <span class="text-gray-800 hover:text-primary transition-colors">你认为哪种AI助手最实用？</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="flex items-center p-2 hover:bg-gray-50 rounded-lg transition-colors">
+                            <span class="w-6 h-6 rounded-full bg-gray-200 text-gray-700 flex items-center justify-center mr-3 text-xs font-bold">2</span>
+                            <span class="text-gray-800 hover:text-primary transition-colors">你最喜欢的电影类型是什么？</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="flex items-center p-2 hover:bg-gray-50 rounded-lg transition-colors">
+                            <span class="w-6 h-6 rounded-full bg-gray-200 text-gray-700 flex items-center justify-center mr-3 text-xs font-bold">3</span>
+                            <span class="text-gray-800 hover:text-primary transition-colors">你更喜欢哪种通勤方式？</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="flex items-center p-2 hover:bg-gray-50 rounded-lg transition-colors">
+                            <span class="w-6 h-6 rounded-full bg-gray-200 text-gray-700 flex items-center justify-center mr-3 text-xs font-bold">4</span>
+                            <span class="text-gray-800 hover:text-primary transition-colors">你平时喜欢读什么类型的书？</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#" class="flex items-center p-2 hover:bg-gray-50 rounded-lg transition-colors">
+                            <span class="w-6 h-6 rounded-full bg-gray-200 text-gray-700 flex items-center justify-center mr-3 text-xs font-bold">5</span>
+                            <span class="text-gray-800 hover:text-primary transition-colors">你认为远程办公会成为常态吗？</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </aside>
+        </div>
+    </main>
+
+    <!-- 底部信息 -->
+    <footer class="bg-white border-t border-gray-200 py-8 mt-12">
+        <div class="container mx-auto px-4">
+            <div class="flex flex-col md:flex-row justify-between items-center">
+                <div class="mb-6 md:mb-0">
+                    <div class="text-primary text-2xl font-bold flex items-center">
+                        <i class="fa fa-comments mr-2"></i>
+                        <span>投票贴吧</span>
+                    </div>
+                    <p class="text-gray-500 mt-2">分享观点，汇聚民意</p>
+                </div>
+                <div class="flex space-x-8">
+                    <div>
+                        <h4 class="font-semibold mb-3">关于我们</h4>
+                        <ul class="space-y-2">
+                            <li><a href="#" class="text-gray-500 hover:text-primary transition-colors">平台介绍</a></li>
+                            <li><a href="#" class="text-gray-500 hover:text-primary transition-colors">使用条款</a></li>
+                            <li><a href="#" class="text-gray-500 hover:text-primary transition-colors">隐私政策</a></li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h4 class="font-semibold mb-3">帮助中心</h4>
+                        <ul class="space-y-2">
+                            <li><a href="#" class="text-gray-500 hover:text-primary transition-colors">常见问题</a></li>
+                            <li><a href="#" class="text-gray-500 hover:text-primary transition-colors">用户指南</a></li>
+                            <li><a href="#" class="text-gray-500 hover:text-primary transition-colors">意见反馈</a></li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h4 class="font-semibold mb-3">联系我们</h4>
+                        <ul class="space-y-2">
+                            <li><a href="#" class="text-gray-500 hover:text-primary transition-colors">客服中心</a></li>
+                            <li><a href="#" class="text-gray-500 hover:text-primary transition-colors">商务合作</a></li>
+                            <li><a href="#" class="text-gray-500 hover:text-primary transition-colors">加入我们</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="border-t border-gray-200 mt-8 pt-6 flex flex-col md:flex-row justify-between items-center">
+                <p class="text-gray-500 text-sm">© 2025 投票贴吧. 保留所有权利.</p>
+                <div class="flex space-x-4 mt-4 md:mt-0">
+                    <a href="#" class="text-gray-400 hover:text-primary transition-colors">
+                        <i class="fa fa-weibo text-xl"></i>
+                    </a>
+                    <a href="#" class="text-gray-400 hover:text-primary transition-colors">
+                        <i class="fa fa-wechat text-xl"></i>
+                    </a>
+                    <a href="#" class="text-gray-400 hover:text-primary transition-colors">
+                        <i class="fa fa-qq text-xl"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- 发起话题模态框 -->
+    <div id="newTopicModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center hidden">
+        <div class="bg-white rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div class="p-6">
+                <div class="flex items-center justify-between mb-6">
+                    <h3 class="text-xl font-bold">发起新话题</h3>
+                    <button id="closeModalBtn" class="text-gray-500 hover:text-gray-700">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+                <form id="newTopicForm">
+                    <div class="mb-4">
+                        <label class="block text-gray-700 font-medium mb-2" for="topicTitle">话题标题</label>
+                        <input type="text" id="topicTitle" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" placeholder="请输入话题标题...">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-gray-700 font-medium mb-2" for="topicContent">话题内容</label>
+                        <textarea id="topicContent" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" rows="4" placeholder="请详细描述你的话题..."></textarea>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-gray-700 font-medium mb-2">投票选项</label>
+                        <div id="optionsContainer" class="space-y-2">
+                            <div class="flex items-center space-x-2">
+                                <input type="text" class="flex-grow border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" placeholder="选项1">
+                                <button type="button" class="text-red-500 hover:text-red-700 remove-option">
+                                    <i class="fa fa-times"></i>
+                                </button>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <input type="text" class="flex-grow border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" placeholder="选项2">
+                                <button type="button" class="text-red-500 hover:text-red-700 remove-option">
+                                    <i class="fa fa-times"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <button type="button" id="addOptionBtn" class="mt-2 text-primary hover:text-blue-700 flex items-center">
+                            <i class="fa fa-plus mr-1"></i> 添加选项
+                        </button>
+                    </div>
+                    <div class="mb-6">
+                        <label class="block text-gray-700 font-medium mb-2" for="topicCategory">话题分类</label>
+                        <select id="topicCategory" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
+                            <option value="">请选择分类</option>
+                            <option value="科技">科技</option>
+                            <option value="娱乐">娱乐</option>
+                            <option value="生活">生活</option>
+                            <option value="学习">学习</option>
+                        </select>
+                    </div>
+                    <div class="flex justify-end space-x-3">
+                        <button type="button" id="cancelTopicBtn" class="px-6 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors">取消</button>
+                        <button type="submit" class="px-6 py-2 bg-primary hover:bg-blue-600 text-white rounded-lg transition-colors">发布话题</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript -->
+    <script>
+        // 初始化图表
+        document.addEventListener('DOMContentLoaded', function() {
+            // 图表1 - AI助手投票
+            const ctx1 = document.getElementById('chart1').getContext('2d');
+            window.chart1 = new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: ['聊天助手', '图像生成', '代码助手', '语音助手'],
+                    datasets: [{
+                        label: '投票数',
+                        data: [42, 28, 35, 15],
+                        backgroundColor: [
+                            'rgba(59, 130, 246, 0.7)',
+                            'rgba(147, 197, 253, 0.7)',
+                            'rgba(96, 165, 250, 0.7)',
+                            'rgba(191, 219, 254, 0.7)'
+                        ],
+                        borderColor: [
+                            'rgba(59, 130, 246, 1)',
+                            'rgba(147, 197, 253, 1)',
+                            'rgba(96, 165, 250, 1)',
+                            'rgba(191, 219, 254, 1)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+            
+            // 图表2 - 电影类型投票
+            const ctx2 = document.getElementById('chart2').getContext('2d');
+            window.chart2 = new Chart(ctx2, {
+                type: 'bar',
+                data: {
+                    labels: ['科幻片', '喜剧片', '动作片', '爱情片', '恐怖片'],
+                    datasets: [{
+                        label: '投票数',
+                        data: [56, 42, 38, 29, 15],
+                        backgroundColor: [
+                            'rgba(244, 114, 182, 0.7)',
+                            'rgba(251, 207, 232, 0.7)',
+                            'rgba(249, 168, 212, 0.7)',
+                            'rgba(252, 211, 232, 0.7)',
+                            'rgba(254, 226, 240, 0.7)'
+                        ],
+                        borderColor: [
+                            'rgba(244, 114, 182, 1)',
+                            'rgba(251, 207, 232, 1)',
+                            'rgba(249, 168, 212, 1)',
+                            'rgba(252, 211, 232, 1)',
+                            'rgba(254, 226, 240, 1)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+            
+            // 图表3 - 通勤方式投票
+            const ctx3 = document.getElementById('chart3').getContext('2d');
+            window.chart3 = new Chart(ctx3, {
+                type: 'bar',
+                data: {
+                    labels: ['公共交通', '自驾', '骑行', '步行'],
+                    datasets: [{
+                        label: '投票数',
+                        data: [38, 45, 22, 15],
+                        backgroundColor: [
+                            'rgba(34, 197, 94, 0.7)',
+                            'rgba(110, 231, 183, 0.7)',
+                            'rgba(74, 222, 128, 0.7)',
+                            'rgba(187, 247, 208, 0.7)'
+                        ],
+                        borderColor: [
+                            'rgba(34, 197, 94, 1)',
+                            'rgba(110, 231, 183, 1)',
+                            'rgba(74, 222, 128, 1)',
+                            'rgba(187, 247, 208, 1)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+            
+            // 切换图表类型
+            document.querySelectorAll('.chart-type-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const chartType = this.getAttribute('data-chart');
+                    const topicId = this.getAttribute('data-topic');
+                    const chart = window[`chart${topicId}`];
+                    
+                    // 更新按钮样式
+                    this.parentElement.querySelectorAll('.chart-type-btn').forEach(b => {
+                        b.classList.remove('bg-primary', 'text-white');
+                        b.classList.add('bg-gray-200', 'text-gray-700');
+                    });
+                    this.classList.remove('bg-gray-200', 'text-gray-700');
+                    this.classList.add('bg-primary', 'text-white');
+                    
+                    // 切换图表类型
+                    chart.config.type = chartType;
+                    chart.update();
+                });
+            });
+            
+            // 移动端菜单切换
+            const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+            const mobileMenu = document.getElementById('mobileMenu');
+            
+            mobileMenuBtn.addEventListener('click', function() {
+                mobileMenu.classList.toggle('hidden');
+            });
+            
+            // 评论区切换
+            document.querySelectorAll('.comment-toggle').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const topicId = this.getAttribute('data-topic');
+                    const commentSection = document.getElementById(`comments${topicId}`);
+                    commentSection.classList.toggle('hidden');
+                });
+            });
+            
+            // 投票功能
+            document.querySelectorAll('.vote-option').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    // 添加投票动画效果
+                    this.classList.add('vote-btn-active');
+                    setTimeout(() => {
+                        this.classList.remove('vote-btn-active');
+                    }, 300);
+                    
+                    // 更新投票数
+                    const countSpan = this.querySelector('span:last-child');
+                    let count = parseInt(countSpan.textContent);
+                    countSpan.textContent = count + 1;
+                    
+                    // 更新图表数据
+                    const topicId = this.getAttribute('data-topic');
+                    const optionId = this.getAttribute('data-option');
+                    const chart = window[`chart${topicId}`];
+                    
+                    // 找到对应的标签索引
+                    const labelIndex = chart.data.labels.findIndex(label => {
+                        return label === this.querySelector('span:first-child').textContent;
+                    });
+                    
+                    if (labelIndex !== -1) {
+                        chart.data.datasets[0].data[labelIndex] = count + 1;
+                        chart.update();
+                    }
+                    
+                    // 禁用该用户对这个话题的投票
+                    document.querySelectorAll(`.vote-option[data-topic="${topicId}"]`).forEach(option => {
+                        option.disabled = true;
+                        option.classList.add('opacity-50', 'cursor-not-allowed');
+                    });
+                    
+                    // 显示提示
+                    showToast('投票成功！');
+                });
+            });
+            
+            // 发起话题模态框
+            const newTopicBtn = document.getElementById('newTopicBtn');
+            const newTopicModal = document.getElementById('newTopicModal');
+            const closeModalBtn = document.getElementById('closeModalBtn');
+            const cancelTopicBtn = document.getElementById('cancelTopicBtn');
+            
+            newTopicBtn.addEventListener('click', function() {
+                newTopicModal.classList.remove('hidden');
+            });
+            
+            function closeModal() {
+                newTopicModal.classList.add('hidden');
+                document.getElementById('newTopicForm').reset();
+                // 重置选项到默认两个
+                const optionsContainer = document.getElementById('optionsContainer');
+                optionsContainer.innerHTML = `
+                    <div class="flex items-center space-x-2">
+                        <input type="text" class="flex-grow border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" placeholder="选项1">
+                        <button type="button" class="text-red-500 hover:text-red-700 remove-option">
+                            <i class="fa fa-times"></i>
+                        </button>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <input type="text" class="flex-grow border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" placeholder="选项2">
+                        <button type="button" class="text-red-500 hover:text-red-700 remove-option">
+                            <i class="fa fa-times"></i>
+                        </button>
+                    </div>
+                `;
+                // 重新绑定删除选项事件
+                bindRemoveOptionEvents();
+            }
+            
+            closeModalBtn.addEventListener('click', closeModal);
+            cancelTopicBtn.addEventListener('click', closeModal);
+            
+            // 点击模态框外部关闭
+            newTopicModal.addEventListener('click', function(e) {
+                if (e.target === newTopicModal) {
+                    closeModal();
+                }
+            });
+            
+            // 添加选项
+            const addOptionBtn = document.getElementById('addOptionBtn');
+            const optionsContainer = document.getElementById('optionsContainer');
+            
+            function bindRemoveOptionEvents() {
+                document.querySelectorAll('.remove-option').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        // 确保至少保留两个选项
+                        if (optionsContainer.children.length > 2) {
+                            this.parentElement.remove();
+                        } else {
+                            showToast('至少需要两个投票选项！');
+                        }
+                    });
+                });
+            }
+            
+            addOptionBtn.addEventListener('click', function() {
+                const optionCount = optionsContainer.children.length + 1;
+                const newOption = document.createElement('div');
+                newOption.className = 'flex items-center space-x-2';
+                newOption.innerHTML = `
+                    <input type="text" class="flex-grow border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" placeholder="选项${optionCount}">
+                    <button type="button" class="text-red-500 hover:text-red-700 remove-option">
+                        <i class="fa fa-times"></i>
+                    </button>
+                `;
+                optionsContainer.appendChild(newOption);
+                
+                // 绑定删除事件
+                newOption.querySelector('.remove-option').addEventListener('click', function() {
+                    if (optionsContainer.children.length > 2) {
+                        newOption.remove();
+                    } else {
+                        showToast('至少需要两个投票选项！');
+                    }
+                });
+            });
+            
+            // 绑定初始的删除选项事件
+            bindRemoveOptionEvents();
+            
+            // 提交新话题表单
+            document.getElementById('newTopicForm').addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                const title = document.getElementById('topicTitle').value;
+                const content = document.getElementById('topicContent').value;
+                const category = document.getElementById('topicCategory').value;
+                const options = Array.from(optionsContainer.querySelectorAll('input')).map(input => input.value);
+                
+                // 表单验证
+                if (!title || !content || !category) {
+                    showToast('请填写完整的话题信息！');
+                    return;
+                }
+                
+                if (options.some(option => !option)) {
+                    showToast('请填写所有投票选项！');
+                    return;
+                }
+                
+                // 模拟提交成功
+                showToast('话题发布成功！');
+                closeModal();
+                
+                // 这里可以添加实际的表单提交逻辑
+                console.log('新话题:', { title, content, category, options });
+            });
+            
+            // Toast提示函数
+            function showToast(message) {
+                // 创建toast元素
+                const toast = document.createElement('div');
+                toast.className = 'fixed top-20 left-1/2 transform -translate-x-1/2 bg-dark text-white px-6 py-3 rounded-lg shadow-lg z-50 transition-opacity duration-300';
+                toast.textContent = message;
+                
+                // 添加到页面
+                document.body.appendChild(toast);
+                
+                // 显示toast
+                setTimeout(() => {
+                    toast.classList.add('opacity-90');
+                }, 10);
+                
+                // 3秒后隐藏并移除
+                setTimeout(() => {
+                    toast.classList.remove('opacity-90');
+                    toast.classList.add('opacity-0');
+                    setTimeout(() => {
+                        document.body.removeChild(toast);
+                    }, 300);
+                }, 3000);
+            }
+        });
+    </script>
+</body>
+</html>
